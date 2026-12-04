@@ -1,0 +1,36 @@
+{
+  "name": "@ezquill/rpg-5e",
+  "version": "0.1.0",
+  "description": "The 5e-compatible rules math ezQuill computes: encounter difficulty, derived character sheets, initiative and dice. Pure, no dependencies.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "homepage": "https://ezquill.com",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/add-js-extensions.mjs dist",
+    "verify": "npm run build && node --test test/dist.test.mjs"
+  }
+}

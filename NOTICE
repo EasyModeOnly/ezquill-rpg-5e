@@ -1,0 +1,17 @@
+@ezquill/rpg-5e
+Copyright 2026 EasyModeOnly
+
+The code in this package is licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+This work includes material from the System Reference Document 5.2
+("SRD 5.2") by Wizards of the Coast LLC, available at
+https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative
+Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Changes: the SRD 5.2 tables this package uses (experience points by challenge
+rating, XP budget per character, ability modifiers, proficiency bonus, class
+and character-building tables) were transcribed into code. Rules text was
+not copied. The "trivial" encounter band (below half the Low budget) is
+ezQuill's own and is not in the SRD.

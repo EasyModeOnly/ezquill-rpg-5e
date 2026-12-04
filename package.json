@@ -5,6 +5,22 @@
   "type": "module",
   "license": "Apache-2.0",
   "homepage": "https://ezquill.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EasyModeOnly/ezquill-rpg-5e.git"
+  },
+  "bugs": {
+    "url": "https://github.com/EasyModeOnly/ezquill-rpg-5e/issues"
+  },
+  "keywords": [
+    "5e",
+    "srd",
+    "tabletop",
+    "rpg",
+    "encounter",
+    "character-sheet",
+    "ezquill"
+  ],
   "engines": {
     "node": ">=20.0.0"
   },
@@ -31,6 +47,14 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/add-js-extensions.mjs dist",
-    "verify": "npm run build && node --test test/dist.test.mjs"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "verify": "npm run build && node --test test/dist.test.mjs",
+    "check": "npm run typecheck && npm test && npm run verify",
+    "prepublishOnly": "npm run check"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
   }
 }

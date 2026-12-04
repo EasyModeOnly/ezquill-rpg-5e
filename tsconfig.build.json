@@ -1,7 +1,6 @@
 {
-  // The PUBLISHED build: src/ to dist/ as ES2022 modules with declarations.
-  // The app does not use it: it type-checks and bundles src/ directly under
-  // the root tsconfig, through the re-exports at lib/rpg/5e/*.
+  // The PUBLISHED build: src/ to dist/ as ES2022 modules with declarations,
+  // tests left out. tsconfig.json type-checks the sources with the tests.
   "compilerOptions": {
     "target": "ES2022",
     // DOM for the global `crypto` that dice.ts draws from; Node 20 has it too.

@@ -1,0 +1,37 @@
+name: CI
+
+# Also runs on the local Forgejo, this repo's primary home, from a
+# BYTE-FOR-BYTE copy in .forgejo/workflows/ci.yml (ezQuill epic #53). After
+# editing this file, run `scripts/check-forgejo-workflows.sh --fix` and commit
+# the copy; the last step fails if they drift. Only workflows copied there run
+# on Forgejo, which keeps publish.yml on GitHub, the push mirror.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      # Both: the package promises Node 20 (engines), and its publish runs
+      # on 22.
+      matrix:
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      # Type-check, the tests, then build and load what npm would publish.
+      - run: npm run check
+
+      # .forgejo/workflows/ci.yml must stay a byte-for-byte copy of this file:
+      # see the script for why it cannot be a symlink.
+      - run: bash scripts/check-forgejo-workflows.sh

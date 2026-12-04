@@ -35,27 +35,31 @@ Reference Document 5.2 under CC-BY-4.0; see [NOTICE](./NOTICE) for the
 attribution and what was changed. Anything that shows numbers from this
 package alongside SRD text must carry that attribution too.
 
-## Where it lives
+## Developing
 
-In the ezQuill repository, `packages/rpg-5e`. The app compiles its sources
-directly; `npm run build` here makes the published `dist/`. Changes are made
-there, never in a consumer.
+```sh
+npm ci
+npm run check   # type-check, tests (Vitest), then build and load dist/ in plain Node
+```
+
+The sources are TypeScript in `src/`, with extensionless relative imports;
+`npm run build` compiles them to `dist/` and adds the `.js` Node's ESM loader
+needs. Keep the module pure: no I/O, no framework, no dependency.
+
+Forgejo is this repo's primary home and runs CI; GitHub is its push mirror,
+which runs `publish.yml`. Pull requests go to Forgejo.
 
 ## Releasing
 
-Bump `version` in `packages/rpg-5e/package.json` in the PR that changes the
-behaviour. When it merges, Forgejo's `cd-rpg-5e.yml` builds and verifies the
-package, then **stages** that version on npm. It is not installable until a
-maintainer approves it with 2FA (`npm stage list @ezquill/rpg-5e`, then
-`npm stage approve <stage-id>`). A merge without a bump stages nothing.
-
-The first version (0.1.0) was published by hand, since npm will only take a
-publisher for a package that exists:
+Bump `version` in `package.json` in the PR that changes behaviour. When it
+merges and reaches the GitHub mirror, `publish.yml` checks it, then **stages**
+that version on npm through trusted publishing (no token). It is not
+installable until a maintainer approves it with 2FA:
 
 ```sh
-npm ci && npm --prefix packages/rpg-5e run verify
-cd packages/rpg-5e && npm publish --access public
+npm stage list @ezquill/rpg-5e
+npm stage approve <stage-id>
 ```
 
-Consumers pin an EXACT version, so a release reaches the MCP connector only
-when the connector bumps its dependency.
+A merge without a bump stages nothing. Consumers (the ezQuill app and its MCP
+connector) pin an EXACT version, so bump them after approving.

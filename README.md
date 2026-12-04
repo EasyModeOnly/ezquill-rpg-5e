@@ -11,6 +11,9 @@ difficulty and the same armor class.
 - **Character sheets** (`sheet`, `derive`, `play`, `sheet-edit`, `level-up`,
   `builder`): a sheet stores CHOICES, and every number on it is derived by
   `deriveSheet` from those choices and the rules facts it resolves to.
+- **Sheet wording** (`format`): the summary line ("Dwarf · Fighter 3 ·
+  Soldier"), signed modifiers with a true minus, and an unresolved rules
+  reference said the way a reader would.
 - **Initiative and dice** (`initiative`, `dice`): dice draw from the
   platform's `crypto.getRandomValues`, never `Math.random`.
 

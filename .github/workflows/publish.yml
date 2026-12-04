@@ -1,0 +1,109 @@
+name: Publish (npm, staged)
+
+# Stages a new version of @ezquill/rpg-5e on npm. Modelled on
+# ezquill-mcp-server's publish.yml, whose header has the longer reasoning.
+#
+# The FILE is publish.yml deliberately: npm's trusted publisher names this
+# workflow by filename, and renaming it breaks publishing with an
+# authentication error that says nothing about the rename.
+#
+# Runs on every push to main, and DECIDES by asking the registry whether
+# package.json's version exists. A merge without a version bump stages
+# nothing. Not on a tag, and not by diffing HEAD^: fixing a broken publish
+# adds a commit, and a commit that does not change the version would then
+# never be published.
+#
+# ── Trusted publishing ──────────────────────────────────────────────────────
+# No npm token. The job mints an OIDC token that npm trades for publish rights.
+# It needs npm >= 11.5.1 (hence the upgrade below), `id-token: write`, and a
+# trusted publisher on npmjs.com naming EasyModeOnly/ezquill-rpg-5e and THIS
+# file. 0.1.0 was published by hand, because a package must exist before it
+# can have a trusted publisher.
+#
+# ── Staged, not live ────────────────────────────────────────────────────────
+# `npm stage publish` uploads the version and stops. It is not installable
+# until a maintainer approves it with 2FA (`npm stage approve <id>`, or on
+# npmjs.com). That is the one gate a compromised GitHub credential cannot pass.
+# Consumers pin an exact version, so the bump reaches main before the version
+# is installable; bump them only after approving.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # No `registry-url`: it would write an .npmrc with an empty
+      # NODE_AUTH_TOKEN, which makes a failed run look like a missing secret
+      # rather than a trusted-publisher problem.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm install -g npm@latest
+
+      - run: npm ci
+
+      # Never stage something that fails, whatever CI said about this commit.
+      - run: npm run check
+
+      - id: decide
+        name: Ask the registry whether this version exists
+        run: |
+          set -euo pipefail
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          echo "name=$NAME"       >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          PUBLISHED=$(npm view "$NAME@$VERSION" version 2>/dev/null || true)
+          if [ -n "$PUBLISHED" ]; then
+            echo "stage=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$NAME@$VERSION is already on the registry — nothing to do."
+          else
+            echo "stage=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$NAME@$VERSION is not on the registry — staging it."
+          fi
+
+      # `npm view` sees only APPROVED versions, so while one waits the check
+      # above says "stage" again, and the second stage is refused with
+      # "Cannot stage previously published version". That one refusal means
+      # "already staged, waiting for approval", and is green.
+      - name: Stage the version
+        id: stage
+        if: steps.decide.outputs.stage == 'true'
+        run: |
+          set -uo pipefail
+          if OUT=$(npm stage publish 2>&1); then
+            echo "$OUT"
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+          elif echo "$OUT" | grep -q 'Cannot stage previously published version'; then
+            echo "$OUT"
+            echo "::notice::${{ steps.decide.outputs.name }}@${{ steps.decide.outputs.version }} is already staged and waiting for approval."
+          else
+            echo "$OUT"
+            exit 1
+          fi
+
+      - name: Say what happens next
+        if: steps.stage.outputs.staged == 'true'
+        run: |
+          {
+            echo "### Staged \`${{ steps.decide.outputs.name }}@${{ steps.decide.outputs.version }}\`"
+            echo
+            echo "It is **not installable yet.** Approve it with 2FA:"
+            echo
+            echo '```'
+            echo "npm stage list ${{ steps.decide.outputs.name }}"
+            echo "npm stage approve <stage-id>"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

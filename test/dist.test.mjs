@@ -2,7 +2,7 @@
  * The PUBLISHED build, loaded the way a consumer loads it: plain Node ESM,
  * by package name (Node resolves a package's own name through `exports`), no
  * bundler, no TypeScript. The behaviour is tested against the sources in
- * src/__tests__ under the app's Jest; this proves the build is loadable and is
+ * src/__tests__ (npm test, Vitest); this proves the build is loadable and is
  * the same code: that every relative import got its `.js`, that no `@/` alias
  * leaked into it, and that the subpath and barrel entries resolve.
  *

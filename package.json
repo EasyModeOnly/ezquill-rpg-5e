@@ -1,6 +1,6 @@
 {
   "name": "@ezquill/rpg-5e",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The 5e-compatible rules math ezQuill computes: encounter difficulty, derived character sheets, initiative and dice. Pure, no dependencies.",
   "type": "module",
   "license": "Apache-2.0",

@@ -3,7 +3,8 @@
  * sheet's choices, plus the rules facts its refs resolve to, in; every number
  * on the sheet out. Ability modifiers, proficiency bonus, saves, skills,
  * initiative, AC, hit points, speed, passive Perception, spellcasting DC and
- * attack, spell slots (multiclass and Pact Magic) and carrying capacity.
+ * attack, spell slots (multiclass and Pact Magic), carrying capacity, and
+ * each equipped weapon's attacks (`./attacks`).
  *
  * It is the ONLY place those numbers are computed. The sheet, play mode and
  * the AI co-DM all call it, so they cannot disagree, and nothing stores its
@@ -38,6 +39,7 @@ import {
   fixedHitPoints,
   proficiencyBonusFor,
 } from './character-tables'
+import { deriveAttacks, type EquippedWeapon, type WeaponAttack } from './attacks'
 import type { ArmorFacts, ClassFacts, ItemFacts, ResolvedFacts } from './facts'
 import { type AdjustmentTarget, type Sheet, refKey } from './sheet'
 
@@ -118,6 +120,8 @@ export interface DerivedSheet {
   passivePerception: number
   spellcasting: SpellcastingResult
   carrying: { capacity: number; dragLiftPush: number; carried: number; overCapacity: boolean }
+  /** Each equipped weapon's attacks, in equipment order (T:1114). */
+  attacks: WeaponAttack[]
   /** Refs the facts did not resolve, and other things the numbers could not account for. */
   unresolved: string[]
   /** The parts of the numbers that are not records of their own (each sums exactly). */
@@ -182,6 +186,11 @@ export function deriveSheet(sheet: Sheet, facts: ResolvedFacts): DerivedSheet {
     else unresolved.push(`class ${key}`)
   }
   const starting = sheet.classes.length > 0 ? facts.classes.get(refKey(sheet.classes[0].class)) : undefined
+  // The starting class's FIRST entry: what it alone gives (level 1 hit
+  // points, saving throws, its full weapon proficiencies) is given once.
+  const startingClassKey = sheet.classes.length > 0 ? refKey(sheet.classes[0].class) : undefined
+  const isStarting = (c: (typeof classes)[number]) =>
+    c.key === startingClassKey && c === classes.find((x) => x.key === startingClassKey)
 
   // Saving throws: the STARTING class's two ("When you gain your first level
   // in a class other than your initial class, you gain only some of the new
@@ -250,11 +259,11 @@ export function deriveSheet(sheet: Sheet, facts: ResolvedFacts): DerivedSheet {
   const initiative = sum(initiativeParts)
 
   // Equipment.
-  const items: { facts: ItemFacts; quantity: number; equipped: boolean }[] = []
+  const items: { key: string; facts: ItemFacts; quantity: number; equipped: boolean }[] = []
   for (const line of sheet.equipment) {
     const key = refKey(line.item)
     const f = facts.items.get(key)
-    if (f) items.push({ facts: f, quantity: line.quantity, equipped: line.equipped })
+    if (f) items.push({ key, facts: f, quantity: line.quantity, equipped: line.equipped })
     else unresolved.push(`item ${key}`)
   }
 
@@ -281,9 +290,8 @@ export function deriveSheet(sheet: Sheet, facts: ResolvedFacts): DerivedSheet {
   const hpParts: Part[] = []
   let conGained = 0
   let conLevels = 0
-  const startingClassKey = sheet.classes.length > 0 ? refKey(sheet.classes[0].class) : undefined
   for (const c of classes) {
-    const first = c.key === startingClassKey && c === classes.find((x) => x.key === startingClassKey)
+    const first = isStarting(c)
     const later: number[] = []
     for (let i = 0; i < c.level; i++) {
       let gained: number
@@ -347,6 +355,29 @@ export function deriveSheet(sheet: Sheet, facts: ResolvedFacts): DerivedSheet {
   const spellcasting = deriveSpellcasting(classes, abilities, pb, adjustmentParts(sheet, 'spellSaveDc'),
     adjustmentParts(sheet, 'spellAttack'))
 
+  // Weapon attacks: equipped weapons only ("Worn or wielded"). A class gives
+  // its full weapon proficiencies as the starting class and only its
+  // multiclass ones otherwise.
+  const weapons: EquippedWeapon[] = items
+    .filter((i) => i.equipped && i.facts.weapon)
+    .map((i) => ({
+      itemKey: i.key,
+      name: i.facts.name,
+      weapon: i.facts.weapon!,
+      ...(i.facts.weaponBonus ? { bonus: i.facts.weaponBonus } : {}),
+    }))
+  const attacks = deriveAttacks(weapons, {
+    abilities,
+    proficiencyBonus: pb,
+    training: classes.flatMap((c) => {
+      const t = c.facts.weaponTraining
+      return t ? [isStarting(c) ? t.starting : t.multiclass] : []
+    }),
+    rangedAttackParts: featEffects
+      .filter((e) => e.rangedWeaponAttack)
+      .map((e) => ({ label: featName(e.slug), value: e.rangedWeaponAttack as number })),
+  })
+
   // Carrying Capacity: Strength × the size's multiplier; drag, lift or push
   // twice that.
   const perStr = CARRY_PER_STRENGTH[size]
@@ -372,6 +403,7 @@ export function deriveSheet(sheet: Sheet, facts: ResolvedFacts): DerivedSheet {
     passivePerception,
     spellcasting,
     carrying: { capacity, dragLiftPush: capacity * 2, carried, overCapacity: carried > capacity },
+    attacks,
     unresolved,
     breakdown: {
       proficiencyBonus: [{ label: `Character level ${Math.max(1, level)}`, value: pb }],

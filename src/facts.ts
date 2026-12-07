@@ -14,12 +14,16 @@
 import {
   ABILITIES,
   type Ability,
+  CLASS_WEAPON_TRAINING,
   HIT_DICE,
   type HitDie,
   SIZES,
   type Size,
   SPELLCASTING_ABILITY,
   UNARMORED_DEFENSE,
+  WEAPON_PROPERTIES,
+  type WeaponProperty,
+  type WeaponTraining,
 } from './character-tables'
 
 export type CasterType = 'none' | 'full' | 'half' | 'pact'
@@ -38,6 +42,13 @@ export interface ClassFacts {
    * class without them.
    */
   spellCounts?: { cantrips: number[]; prepared: number[] }
+  /**
+   * The weapons the class makes a character proficient with: `starting` when
+   * it is the character's first class, `multiclass` when it is taken later.
+   * Absent for a class the tables do not know (homebrew): no proficiency is
+   * assumed for it.
+   */
+  weaponTraining?: { starting: WeaponTraining; multiclass: WeaponTraining }
 }
 
 export type ArmorCategory = 'light' | 'medium' | 'heavy' | 'shield'
@@ -53,6 +64,28 @@ export interface ArmorFacts {
   stealthDisadvantage: boolean
 }
 
+/**
+ * A weapon's statistics (SRD 5.2, "Weapons"). `damageDice` is as the entry
+ * prints it: "1d8", or a flat "1" (the Blowgun).
+ */
+export interface WeaponFacts {
+  category: 'simple' | 'martial'
+  /**
+   * Melee or Ranged, as the SRD's weapon table groups it. A thrown Melee
+   * weapon (a Dagger) stays a Melee weapon; it gains a thrown attack.
+   */
+  type: 'melee' | 'ranged'
+  damageDice: string
+  damageType: string
+  properties: WeaponProperty[]
+  /** The Versatile property's two-handed dice ("1d10"). */
+  versatileDice?: string
+  /** Normal and long range in feet, for a Ranged weapon or a Thrown one. */
+  range?: { normal: number; long: number }
+  /** The weapon's mastery property ("Sap"), for whoever has Weapon Mastery. */
+  mastery?: string
+}
+
 export interface ItemFacts {
   name: string
   /** Pounds, per item. */
@@ -60,6 +93,13 @@ export interface ItemFacts {
   armor?: ArmorFacts
   /** A magic armour's or shield's bonus: the +1 of "Plate Armor (+1)". */
   armorBonus?: number
+  weapon?: WeaponFacts
+  /**
+   * A magic weapon's bonus to attack and damage rolls: the +1 of "Dagger
+   * (+1)". Named magic weapons whose bonus is in their prose only (a Holy
+   * Avenger's +3) carry none: the derivation does not read prose.
+   */
+  weaponBonus?: number
 }
 
 export interface SpeciesFacts {
@@ -107,6 +147,7 @@ export function classFactsFromRules(entry: EntryLike): ClassFacts | undefined {
     ...(caster !== 'none' && spellAbility ? { spellcastingAbility: spellAbility } : {}),
     ...(unarmored ? { unarmoredDefense: unarmored } : {}),
     ...(prepared ? { spellCounts: { cantrips: cantrips ?? Array(20).fill(0), prepared } } : {}),
+    ...(CLASS_WEAPON_TRAINING[entry.slug] ? { weaponTraining: CLASS_WEAPON_TRAINING[entry.slug] } : {}),
   }
 }
 
@@ -152,11 +193,76 @@ export function itemFactsFromRules(entry: EntryLike): ItemFacts {
         ...(num(armor.strengthScoreRequired) !== undefined ? { strengthRequired: num(armor.strengthScoreRequired) } : {}),
         stealthDisadvantage: armor.grantsStealthDisadvantage === true,
       }
-      const bonus = /\(\+([1-3])\)|^\+([1-3])\s/.exec(entry.name)
-      if (bonus) facts.armorBonus = Number(bonus[1] ?? bonus[2])
+      const bonus = magicBonus(entry.name)
+      if (bonus) facts.armorBonus = bonus
     }
   }
+  const weapon = weaponFactsFrom(entry)
+  if (weapon) {
+    facts.weapon = weapon
+    const bonus = magicBonus(entry.name)
+    if (bonus) facts.weaponBonus = bonus
+  }
   return facts
+}
+
+/** The +N in a magic item's name: "Plate Armor (+1)", "+2 Scimitar". */
+function magicBonus(name: string): number | undefined {
+  const m = /\(\+([1-3])\)|^\+([1-3])\s/.exec(name)
+  return m ? Number(m[1] ?? m[2]) : undefined
+}
+
+const DICE = /^\d+(d\d+)?$/i
+
+/**
+ * A weapon from the entry's embedded `weapon` object (`cmd/rules-import`
+ * folds Open5e's weapon record and its property assignments into it).
+ * Undefined when its category, dice or damage type is unreadable.
+ *
+ * The data has no Melee/Ranged field: `range` is set on a thrown Dagger too.
+ * A Ranged weapon is one that takes Ammunition, plus the Dart, the SRD's one
+ * Ranged weapon thrown rather than fired, which only its name tells apart
+ * (as a Shield is told apart above).
+ */
+function weaponFactsFrom(entry: EntryLike): WeaponFacts | undefined {
+  const w = entry.data.weapon
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return undefined
+  const weapon = w as Record<string, unknown>
+  const damageDice = String(weapon.damageDice ?? '').trim().toLowerCase()
+  const damageType = String(weapon.damageType ?? '').trim().toLowerCase()
+  if (typeof weapon.isSimple !== 'boolean' || !DICE.test(damageDice) || !damageType) return undefined
+
+  const properties: WeaponProperty[] = []
+  let versatileDice: string | undefined
+  let mastery: string | undefined
+  for (const p of Array.isArray(weapon.properties) ? (weapon.properties as Record<string, unknown>[]) : []) {
+    const slug = String(p?.slug ?? '')
+    if (slug.endsWith('-mastery')) {
+      mastery = String(p.name ?? '') || undefined
+      continue
+    }
+    const name = slug.replace(/-wp$/, '') as WeaponProperty
+    if (!(WEAPON_PROPERTIES as readonly string[]).includes(name)) continue
+    properties.push(name)
+    if (name === 'versatile') {
+      const dice = String(p.detail ?? '').trim().toLowerCase()
+      if (DICE.test(dice)) versatileDice = dice
+    }
+  }
+
+  const ranged = properties.includes('ammunition') || /\bdart\b/i.test(entry.name)
+  const normal = num(weapon.range)
+  const long = num(weapon.longRange)
+  return {
+    category: weapon.isSimple ? 'simple' : 'martial',
+    type: ranged ? 'ranged' : 'melee',
+    damageDice,
+    damageType,
+    properties,
+    ...(versatileDice ? { versatileDice } : {}),
+    ...(normal && normal > 0 ? { range: { normal, long: long && long > normal ? long : normal } } : {}),
+    ...(mastery ? { mastery } : {}),
+  }
 }
 
 /**

@@ -134,6 +134,20 @@ export interface OtherGear {
   quantity: number
 }
 
+/**
+ * Death Saving Throws (SRD 5.2, "Dropping to 0 Hit Points"; T:1170): how many
+ * of each a character at 0 Hit Points has collected, 0 to `DEATH_SAVES_TO_END`.
+ * Three successes is Stable and three failures is dead; both stay put until
+ * something clears them (see `./play`).
+ */
+export interface DeathSaves {
+  successes: number
+  failures: number
+}
+
+/** Three of either kind ends it: Stable, or dead. */
+export const DEATH_SAVES_TO_END = 3
+
 /** What happens at the table: kept on the sheet, but never derived from it. */
 export interface SheetPlay {
   /** Damage taken, so current HP follows a changed maximum. */
@@ -149,6 +163,8 @@ export interface SheetPlay {
   exhaustion: number
   /** The player's own notes, in this campaign. The GM reads and writes them too. */
   notes: string
+  /** Death Saving Throws while at 0 Hit Points (T:1170); 0/0 otherwise. */
+  deathSaves: DeathSaves
 }
 
 /** A sheet's longest notes; past it a save is cut, never refused. */
@@ -221,6 +237,7 @@ export function emptySheet(): Sheet {
       conditions: [],
       exhaustion: 0,
       notes: '',
+      deathSaves: { successes: 0, failures: 0 },
     },
   }
 }
@@ -347,9 +364,17 @@ export function readSheet(stored: unknown): Sheet {
       conditions: CONDITIONS.filter((c) => Array.isArray(p.conditions) && p.conditions.includes(c)),
       exhaustion: isNumber(p.exhaustion) ? Math.min(MAX_EXHAUSTION, Math.max(0, Math.floor(p.exhaustion))) : 0,
       notes: typeof p.notes === 'string' ? p.notes.slice(0, MAX_SHEET_NOTES) : '',
+      // Absent on every sheet written before T:1170: 0/0, not an error.
+      deathSaves: readDeathSaves(p.deathSaves),
     }
   }
   return sheet
+}
+
+function readDeathSaves(v: unknown): DeathSaves {
+  const count = (n: unknown) =>
+    isNumber(n) ? Math.min(DEATH_SAVES_TO_END, Math.max(0, Math.floor(n))) : 0
+  return isObject(v) ? { successes: count(v.successes), failures: count(v.failures) } : { successes: 0, failures: 0 }
 }
 
 const PLAIN_TARGETS = new Set([

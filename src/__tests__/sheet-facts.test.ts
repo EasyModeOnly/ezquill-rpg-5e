@@ -45,11 +45,13 @@ describe('classFactsFromRules', () => {
   it('reads hit die, saves and caster type, and adds what the SRD text says', () => {
     expect(classFactsFromRules({ slug: 'wizard', name: 'Wizard',
       data: { hitDie: 'd6', savingThrows: ['int', 'wis'], casterType: 'FULL' } })).toEqual({
-      name: 'Wizard', hitDie: 6, savingThrows: ['int', 'wis'], caster: 'full', spellcastingAbility: 'int' })
+      name: 'Wizard', hitDie: 6, savingThrows: ['int', 'wis'], caster: 'full', spellcastingAbility: 'int',
+      weaponTraining: { starting: { simple: true, martial: false }, multiclass: { simple: false, martial: false } } })
     expect(classFactsFromRules({ slug: 'barbarian', name: 'Barbarian',
       data: { hitDie: 'd12', savingThrows: ['con', 'str'], casterType: 'NONE' } })).toEqual({
       name: 'Barbarian', hitDie: 12, savingThrows: ['con', 'str'], caster: 'none',
-      unarmoredDefense: { ability: 'con', allowsShield: true } })
+      unarmoredDefense: { ability: 'con', allowsShield: true },
+      weaponTraining: { starting: { simple: true, martial: true }, multiclass: { simple: false, martial: true } } })
     expect(classFactsFromRules({ slug: 'warlock', name: 'Warlock',
       data: { hitDie: 'd8', savingThrows: ['cha', 'wis'], casterType: 'PACT' } })?.caster).toBe('pact')
   })
@@ -81,6 +83,50 @@ describe('itemFactsFromRules', () => {
 
   it('an ordinary item has a weight and no armour', () => {
     expect(itemFactsFromRules({ slug: 'rope', name: 'Rope', data: { weight: 5 } })).toEqual({ name: 'Rope', weight: 5 })
+  })
+
+  // Weapon objects exactly as the local rules import stores them (T:1114).
+  const weapon = (name: string, w: Record<string, unknown>) =>
+    itemFactsFromRules({ slug: 's', name, data: { weight: 1, category: 'weapon', weapon: w } })
+  const longsword = { range: 0, isSimple: false, longRange: 0, damageDice: '1d8', damageType: 'slashing',
+    isImprovised: false, properties: [{ name: 'Sap', slug: 'sap-mastery' },
+      { name: 'Versatile', slug: 'versatile-wp', detail: '1d10' }] }
+  const dagger = { range: 20, isSimple: true, longRange: 60, damageDice: '1d4', damageType: 'piercing',
+    properties: [{ name: 'Finesse', slug: 'finesse-wp' }, { name: 'Light', slug: 'light-wp' },
+      { name: 'Nick', slug: 'nick-mastery' }, { name: 'Thrown', slug: 'thrown-wp', detail: 'Range 20/60' }] }
+
+  it('reads a weapon: category, dice, properties, versatile dice and mastery', () => {
+    expect(weapon('Longsword', longsword)).toEqual({ name: 'Longsword', weight: 1, weapon: {
+      category: 'martial', type: 'melee', damageDice: '1d8', damageType: 'slashing',
+      properties: ['versatile'], versatileDice: '1d10', mastery: 'Sap' } })
+    expect(weapon('Dagger', dagger).weapon).toEqual({ category: 'simple', type: 'melee', damageDice: '1d4',
+      damageType: 'piercing', properties: ['finesse', 'light', 'thrown'], range: { normal: 20, long: 60 },
+      mastery: 'Nick' })
+  })
+
+  it('a weapon with Ammunition, and the Dart, are Ranged weapons; a thrown Dagger is not', () => {
+    expect(weapon('Longbow', { range: 150, isSimple: false, longRange: 600, damageDice: '1d8',
+      damageType: 'piercing', properties: [{ name: 'Ammunition', slug: 'ammunition-wp', detail: 'Range 150/600; Arrow' },
+        { name: 'Heavy', slug: 'heavy-wp' }, { name: 'Two-Handed', slug: 'two-handed-wp' }] }).weapon?.type).toBe('ranged')
+    expect(weapon('Dart (+1)', { ...dagger, properties: [{ name: 'Finesse', slug: 'finesse-wp' },
+      { name: 'Thrown', slug: 'thrown-wp' }] }).weapon?.type).toBe('ranged')
+    expect(weapon('Dagger', dagger).weapon?.type).toBe('melee')
+  })
+
+  it('a Blowgun’s flat 1 is its damage', () => {
+    expect(weapon('Blowgun', { ...longsword, damageDice: '1', properties: [] }).weapon?.damageDice).toBe('1')
+  })
+
+  it('reads a magic weapon’s bonus from its name, and none from a named weapon’s prose', () => {
+    expect(weapon('Dagger (+2)', dagger).weaponBonus).toBe(2)
+    expect(weapon('Holy Avenger (Longsword)', longsword).weaponBonus).toBeUndefined()
+    expect(weapon('Dagger (+2)', dagger).armorBonus).toBeUndefined()
+  })
+
+  it('refuses a weapon it cannot read rather than guessing', () => {
+    expect(weapon('Odd', { ...longsword, damageDice: 'lots' }).weapon).toBeUndefined()
+    expect(weapon('Odd', { ...longsword, isSimple: undefined }).weapon).toBeUndefined()
+    expect(weapon('Odd', { ...longsword, damageType: '' }).weapon).toBeUndefined()
   })
 })
 

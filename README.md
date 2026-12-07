@@ -8,12 +8,14 @@ difficulty and the same armor class.
 - **Encounters** (`encounter`, `party`): an encounter's stored shape, and its
   difficulty against the party actually seated or a stated test party, by the
   SRD 5.2 XP budgets. There is no group multiplier: SRD 5.2 dropped it.
-- **Character sheets** (`sheet`, `derive`, `play`, `sheet-edit`, `level-up`,
-  `builder`): a sheet stores CHOICES, and every number on it is derived by
-  `deriveSheet` from those choices and the rules facts it resolves to.
+- **Character sheets** (`sheet`, `derive`, `attacks`, `play`, `sheet-edit`,
+  `level-up`, `builder`): a sheet stores CHOICES, and every number on it is
+  derived by `deriveSheet` from those choices and the rules facts it resolves
+  to, each equipped weapon's attack bonus and damage included (`attacks`).
 - **Sheet wording** (`format`): the summary line ("Dwarf · Fighter 3 ·
-  Soldier"), signed modifiers with a true minus, and an unresolved rules
-  reference said the way a reader would.
+  Soldier"), signed modifiers with a true minus, an attack line ("Longsword,
+  melee: +5 to hit, 1d8 + 3 slashing"), and an unresolved rules reference
+  said the way a reader would.
 - **Initiative and dice** (`initiative`, `dice`): dice draw from the
   platform's `crypto.getRandomValues`, never `Math.random`.
 

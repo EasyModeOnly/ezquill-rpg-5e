@@ -6,7 +6,10 @@
  * Level 1 and Fixed Hit Points by Class, the Multiclass Spellcaster table, the
  * Warlock's Pact Magic columns, the Carrying Capacity table, the eighteen
  * skills and their abilities, and each class's Spellcasting Ability and
- * Unarmored Defense text.
+ * Unarmored Defense text. The weapon tables (T:1114) were read from the
+ * imported class entries' Core Traits tables and the weapon entries; the
+ * multiclass weapon proficiencies are the classes' "As a Multiclass
+ * Character" lists, which the imported entries do not carry.
  *
  * DATA, and the only place it lives (the encounter tables' rule, in
  * `./tables`). What the imported rules entries already carry per class (hit
@@ -179,12 +182,74 @@ export const UNARMORED_DEFENSE: Readonly<Record<string, { ability: Ability; allo
  *
  *  - Alert: "Initiative Proficiency. When you roll Initiative, you can add
  *    your Proficiency Bonus to the roll."
+ *  - Archery: "You gain a +2 bonus to attack rolls you make with Ranged
+ *    weapons." A thrown Melee weapon is not a Ranged weapon, so it gets none.
  *  - Defense: "While you're wearing Light, Medium, or Heavy armor, you gain a
  *    +1 bonus to Armor Class."
  */
-export const FEAT_EFFECTS: Readonly<Record<string, { initiativeProficiency?: true; armoredAc?: number }>> = {
+export const FEAT_EFFECTS: Readonly<
+  Record<string, { initiativeProficiency?: true; armoredAc?: number; rangedWeaponAttack?: number }>
+> = {
   alert: { initiativeProficiency: true },
+  archery: { rangedWeaponAttack: 2 },
   defense: { armoredAc: 1 },
+}
+
+/**
+ * The weapon properties an attack's numbers depend on (SRD 5.2, "Weapon
+ * Properties"), by the name the rules entries give them less their `-wp`
+ * suffix. Masteries are not here: they change what a hit does, not the roll.
+ */
+export const WEAPON_PROPERTIES = [
+  'ammunition',
+  'finesse',
+  'heavy',
+  'light',
+  'loading',
+  'reach',
+  'thrown',
+  'two-handed',
+  'versatile',
+] as const
+export type WeaponProperty = (typeof WEAPON_PROPERTIES)[number]
+
+/**
+ * Which weapons a class is proficient with. `martial` is all of them, none,
+ * or only those with one of the listed properties (the Rogue's "Martial
+ * weapons that have the Finesse or Light property").
+ */
+export interface WeaponTraining {
+  simple: boolean
+  martial: boolean | readonly WeaponProperty[]
+}
+
+const ALL_WEAPONS: WeaponTraining = { simple: true, martial: true }
+const SIMPLE_WEAPONS: WeaponTraining = { simple: true, martial: false }
+const NO_WEAPONS: WeaponTraining = { simple: false, martial: false }
+const MARTIAL_WEAPONS: WeaponTraining = { simple: false, martial: true }
+
+/**
+ * Each SRD class's weapon proficiencies: `starting` from its Core Traits
+ * table ("Weapon Proficiencies"), `multiclass` from its "As a Multiclass
+ * Character" list, which is what a class taken after the first gives. Only
+ * the Barbarian, Fighter, Paladin and Ranger give any weapons that way
+ * (Martial weapons); every class already gives Simple ones to a character
+ * who started in it. The imported class entries carry this only as a row of
+ * a Markdown table, so it is data here, keyed by slug like the rest.
+ */
+export const CLASS_WEAPON_TRAINING: Readonly<Record<string, { starting: WeaponTraining; multiclass: WeaponTraining }>> = {
+  barbarian: { starting: ALL_WEAPONS, multiclass: MARTIAL_WEAPONS },
+  bard: { starting: SIMPLE_WEAPONS, multiclass: NO_WEAPONS },
+  cleric: { starting: SIMPLE_WEAPONS, multiclass: NO_WEAPONS },
+  druid: { starting: SIMPLE_WEAPONS, multiclass: NO_WEAPONS },
+  fighter: { starting: ALL_WEAPONS, multiclass: MARTIAL_WEAPONS },
+  monk: { starting: { simple: true, martial: ['light'] }, multiclass: NO_WEAPONS },
+  paladin: { starting: ALL_WEAPONS, multiclass: MARTIAL_WEAPONS },
+  ranger: { starting: ALL_WEAPONS, multiclass: MARTIAL_WEAPONS },
+  rogue: { starting: { simple: true, martial: ['finesse', 'light'] }, multiclass: NO_WEAPONS },
+  sorcerer: { starting: SIMPLE_WEAPONS, multiclass: NO_WEAPONS },
+  warlock: { starting: SIMPLE_WEAPONS, multiclass: NO_WEAPONS },
+  wizard: { starting: SIMPLE_WEAPONS, multiclass: NO_WEAPONS },
 }
 
 /**

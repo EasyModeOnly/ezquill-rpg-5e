@@ -12,6 +12,9 @@ difficulty and the same armor class.
   `level-up`, `builder`): a sheet stores CHOICES, and every number on it is
   derived by `deriveSheet` from those choices and the rules facts it resolves
   to, each equipped weapon's attack bonus and damage included (`attacks`).
+  What happens at the table is `play`: damage, healing, slots, conditions,
+  and Death Saving Throws at 0 Hit Points (`rollDeathSave`, `stabilize`,
+  `deathState`; damage and healing apply the SRD's death rules themselves).
 - **Sheet wording** (`format`): the summary line ("Dwarf · Fighter 3 ·
   Soldier"), signed modifiers with a true minus, an attack line ("Longsword,
   melee: +5 to hit, 1d8 + 3 slashing"), and an unresolved rules reference

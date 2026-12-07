@@ -26,7 +26,7 @@ describe('takeDamage', () => {
     expect(takeDamage(play({ tempHitPoints: 4 }), 3, 27)).toMatchObject({ tempHitPoints: 1, damage: 0 })
   })
   it('stops at 0 hit points, so a heal afterwards counts from 0', () => {
-    const down = takeDamage(play({ damage: 20 }), 50, 27)
+    const down = takeDamage(play({ damage: 20 }), 30, 27)
     expect(down.damage).toBe(27)
     expect(heal(down, 5).damage).toBe(22)
   })
